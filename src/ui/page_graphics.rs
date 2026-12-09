@@ -35,7 +35,12 @@ pub fn build_graphic_page(
     display_width_px: u32,
 ) -> Result<GraphicPage> {
     let format = image::guess_format(raster_bytes).context("unknown snapshot raster format")?;
-    let mut image = image::load_from_memory_with_format(raster_bytes, format)
+    // A long document is one tall raster: past the image crate's default memory caps (512 MB
+    // total, 256 MB for a TIFF strip buffer), so decoding must not apply them.
+    let mut reader = image::ImageReader::with_format(Cursor::new(raster_bytes), format);
+    reader.no_limits();
+    let mut image = reader
+        .decode()
         .context("failed to decode page snapshot raster")?
         .into_rgba8();
     if format == ImageFormat::Tiff {
